@@ -1,0 +1,643 @@
+{
+  "name": "Research Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Automated Research Assistant",
+        "formDescription": "Enter a topic to generate a research report",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Label",
+              "fieldName": "research_topic",
+              "placeholder": "e.g. Impact of AI on Education",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dfb2ce35-cca1-462e-90c3-b9c6b46dcb46",
+      "name": "On form submission",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -3760,
+        -496
+      ],
+      "webhookId": "696c15a7-4d14-43b3-9fb1-4e2d0e3c9b44"
+    },
+    {
+      "parameters": {
+        "url": "https://api.crossref.org/works",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query.bibliographic",
+              "value": "={{ $('On form submission').first().json.research_topic }}"
+            },
+            {
+              "name": "rows",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "04963609-c85a-4d11-ac9e-a15b766fd55e",
+      "name": "Search Academic Papers - Crossref",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -3312,
+        -736
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "message.items",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "id": "790b2f6b-10e8-49a6-8e8c-9f05c0f0253f",
+      "name": "Split Out",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        -3024,
+        -736
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "18e8574f-b244-44d4-ada3-80b295823682",
+              "name": "source",
+              "value": "Crossref",
+              "type": "string"
+            },
+            {
+              "id": "3853fd16-2918-4be0-83e9-6d1cdb640d75",
+              "name": "title",
+              "value": "={{ $json['message.items'].title?.[0] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "904679f6-c323-430d-a09a-cd4081250040",
+              "name": "authors",
+              "value": "={{ ($json['message.items'].author || []).map(a => [a.given, a.family].filter(Boolean).join(' ')).join(', ') || 'Not available' }}",
+              "type": "string"
+            },
+            {
+              "id": "8b455bbd-9332-456d-ab38-fa870b6c470f",
+              "name": "abstract",
+              "value": "={{ ($json['message.items'].abstract || '').replace(/<[^>]*>/g, ' ').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "6315e323-e76b-4ddc-8aae-990712a7aa19",
+              "name": "published_date",
+              "value": "={{ ($json['message.items'].issued?.['date-parts']?.[0] || []).filter(Boolean).join('-') || 'Not available' }}",
+              "type": "string"
+            },
+            {
+              "id": "35b07d90-2831-4cb2-a53d-0462cc2e318c",
+              "name": "url",
+              "value": "={{ $json['message.items'].URL || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a43ebd93-cb17-40e5-a8c3-c27238a923db",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -2656,
+        -736
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  {\n    \"query\": $('On form submission').first().json.research_topic,\n    \"search_depth\": \"basic\",\n    \"topic\": \"general\",\n    \"max_results\": 10,\n    \"include_answer\": false,\n    \"include_raw_content\": false\n  }\n}}",
+        "options": {}
+      },
+      "id": "7c43c8e8-691e-4783-87e2-7445b622cfe2",
+      "name": "Search Web Articles - Tavily.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -3344,
+        -496
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ALcaicHJ7R9UaC1t",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "id": "8bc5e56e-5960-482a-9d2a-ddeee676968f",
+      "name": "Split Tavily Results",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        -3056,
+        -496
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6aa2d168-2bc3-4bd1-9be5-951cbf39b396",
+              "name": "source",
+              "value": "Tavily",
+              "type": "string"
+            },
+            {
+              "id": "bfe906fa-cda7-4479-8752-9a14cebd3da9",
+              "name": "title",
+              "value": "={{ $json.title || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8d68e549-5c66-4a4c-a1df-0452f9ea1309",
+              "name": "authors",
+              "value": "Not available",
+              "type": "string"
+            },
+            {
+              "id": "e4238f5b-f4fd-4971-bd71-429d907bcfb9",
+              "name": "abstract",
+              "value": "={{ $json.content || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "2f2a4b57-7a0c-4007-9236-4f738b34e052",
+              "name": "published_date",
+              "value": "={{ $json.published_date || 'Not available' }}",
+              "type": "string"
+            },
+            {
+              "id": "a87c1bf9-6192-424e-a30b-12715999854e",
+              "name": "url",
+              "value": "={{ $json.url || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "57e22a76-adb8-44de-9dd7-06cc1b4d8da8",
+      "name": "Edit Fields1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -2736,
+        -496
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://export.arxiv.org/api/query",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "search_query",
+              "value": "={{ 'all:\"' + $('On form submission').first().json.research_topic + '\"' }}"
+            },
+            {
+              "name": "start",
+              "value": "0"
+            },
+            {
+              "name": "max_results",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f3e9f462-3116-4abb-9a19-df1360e93a2a",
+      "name": "Search Scientific Papers - arXiv",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -3312,
+        -208
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "3f3b36b9-fc6a-4beb-a5ed-5426da5f3abd",
+      "name": "Convert arXiv XML to JSON.",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        -3088,
+        -208
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "feed.entry",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "id": "e8dc64a7-6c15-40ba-ae2a-32cc463cabd3",
+      "name": "Split arXiv Papers",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        -2848,
+        -208
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c14ebba5-ef45-4bc8-ad41-0e8e94f27045",
+              "name": "source",
+              "value": "arXiv",
+              "type": "string"
+            },
+            {
+              "id": "04c72cd8-822f-4224-8554-9e9af86fbcf5",
+              "name": "title",
+              "value": "={{ String($json['feed.entry'].title || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "cce89cb9-9474-4e6b-a6b2-96e4b87cd08f",
+              "name": "authors",
+              "value": "={{ [].concat($json['feed.entry'].author || []).map(a => a.name).join(', ') || 'Not available' }}",
+              "type": "string"
+            },
+            {
+              "id": "a1000000-0000-4000-8000-000000000001",
+              "name": "abstract",
+              "value": "={{ String($json['feed.entry'].summary || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "a1000000-0000-4000-8000-000000000002",
+              "name": "published_date",
+              "value": "={{ String($json['feed.entry'].published || '').slice(0, 10) || 'Not available' }}",
+              "type": "string"
+            },
+            {
+              "id": "a1000000-0000-4000-8000-000000000003",
+              "name": "url",
+              "value": "={{ $json['feed.entry'].id || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9117c80f-1f03-4f09-8a70-337fcf124eec",
+      "name": "Format arXiv Research Paper",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -2624,
+        -208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "cc7d9412-ae27-4293-a445-4ced09db6fe5",
+      "name": "Merge",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        -2272,
+        -496
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d4b88446-ea96-4814-a90e-fee105cf007a",
+      "name": "Merge1",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        -2000,
+        -480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const papers = $input.all()\n  .map(item => item.json)\n  .filter(p => p.title && String(p.title).trim())\n  .map(p => ({ ...p, abstract: String(p.abstract || '').slice(0, 800) }));\n\nreturn [\n  {\n    json: {\n      research_topic: $('On form submission').first().json.research_topic,\n      total_sources: papers.length,\n      research_materials: papers\n    }\n  }\n];"
+      },
+      "id": "54472074-267f-4f5a-873d-170c8f674a69",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1744,
+        -480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst topic = String(data.research_topic || 'Research topic');\nconst papers = data.research_materials || [];\n\nconst esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst clean = (t) => String(t || '')\n  .replace(/&lt;[^&]*?&gt;/g, ' ')\n  .replace(/<[^>]*>/g, ' ')\n  .replace(/&amp;/g, '&')\n  .replace(/\\s+/g, ' ')\n  .trim();\nconst yearOf = (p) => {\n  const m = String(p.published_date || '').match(/(19|20)\\d{2}/);\n  return m ? parseInt(m[0], 10) : null;\n};\n\nconst items = papers.map((p) => ({\n  source: p.source || 'Unknown',\n  title: clean(p.title),\n  authors: clean(p.authors),\n  abstract: clean(p.abstract),\n  url: p.url || '',\n  year: yearOf(p),\n}));\n\nconst sentencesOf = (p) => (p.abstract.match(/[^.!?]+[.!?]/g) || []).map((s) => s.trim()).filter((s) => s.length > 40 && s.length < 400);\nconst all = [];\nitems.forEach((p) => sentencesOf(p).forEach((s) => all.push({ s, p })));\n\nconst pick = (regex, limit) => {\n  const seen = new Set();\n  const out = [];\n  for (const x of all) {\n    if (regex.test(x.s) && !seen.has(x.s)) {\n      seen.add(x.s);\n      out.push(x);\n      if (out.length >= limit) break;\n    }\n  }\n  return out;\n};\n\nconst li = (list) => list.length\n  ? '<ul>' + list.map((x) => '<li>' + esc(x.s) + ' <span class=\"src\">[' + esc(x.p.source) + ': ' + esc(x.p.title) + ']</span></li>').join('') + '</ul>'\n  : '<p><i>No information on this was found in the collected sources.</i></p>';\n\nconst bySource = {};\nitems.forEach((p) => { bySource[p.source] = (bySource[p.source] || 0) + 1; });\nconst years = items.map((p) => p.year).filter((y) => y);\nconst minY = years.length ? Math.min.apply(null, years) : null;\nconst maxY = years.length ? Math.max.apply(null, years) : null;\nconst sourceSummary = Object.keys(bySource).map((k) => bySource[k] + ' from ' + k).join(', ');\n\nconst withAbs = items.filter((p) => p.abstract.length > 80);\nconst keyFindings = withAbs.slice(0, 8).map((p) => ({ s: (sentencesOf(p)[0] || p.abstract.slice(0, 250)), p }));\nconst recent = items.filter((p) => p.year).sort((a, b) => b.year - a.year).slice(0, 8);\n\nconst facts = pick(/\\d/, 8);\nconst benefits = pick(/benefit|improv|opportunit|advantage|efficien|personali[sz]|enhanc|support/i, 8);\nconst challenges = pick(/challenge|risk|concern|limitation|ethic|bias|privacy|barrier|lack|difficult/i, 8);\nconst future = pick(/future|will |could|potential|emerging|going forward|promis/i, 8);\n\nconst refs = items.map((p) => '<li>' + esc(p.title) + (p.authors && p.authors !== 'Not available' ? ' - ' + esc(p.authors) : '') + (p.year ? ' (' + p.year + ')' : '') + ' [' + esc(p.source) + '] <a href=\"' + esc(p.url) + '\">' + esc(p.url) + '</a></li>').join('');\n\nconst today = new Date().toISOString().slice(0, 10);\n\nconst html = '<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>' + esc(topic) + '</title><style>'\n  + 'body{font-family:Georgia,\"Times New Roman\",serif;color:#222;line-height:1.6;margin:0;padding:40px 50px;font-size:14px}'\n  + 'h1{font-size:28px;color:#1a365d;border-bottom:3px solid #1a365d;padding-bottom:10px;margin-bottom:6px}'\n  + 'h2{font-size:19px;color:#1a365d;margin-top:28px;border-bottom:1px solid #cbd5e0;padding-bottom:4px}'\n  + '.meta{color:#666;font-size:12px;margin-bottom:20px}.src{color:#666;font-size:12px}'\n  + 'li{margin-bottom:6px}a{color:#2b6cb0;word-break:break-all}'\n  + '</style></head><body>'\n  + '<h1>Research Report: ' + esc(topic) + '</h1>'\n  + '<div class=\"meta\">Generated: ' + today + ' | Sources analysed: ' + items.length + ' | Compiled automatically from Crossref, Tavily and arXiv (no AI)</div>'\n  + '<h2>1. Executive Summary</h2><p>This report collects ' + items.length + ' sources on \"' + esc(topic) + '\" (' + esc(sourceSummary || 'none') + ')'\n  + (minY ? ', published between ' + minY + ' and ' + maxY : '') + '. Statements below are extracted directly from the source abstracts and are not interpreted or rewritten.</p>'\n  + '<h2>2. Introduction</h2><p>The topic \"' + esc(topic) + '\" was searched in academic databases (Crossref), scientific preprints (arXiv) and web articles (Tavily). Records without a title were discarded and abstracts were trimmed to 800 characters.</p>'\n  + '<h2>3. Research Overview</h2><ul>' + Object.keys(bySource).map((k) => '<li>' + esc(k) + ': ' + bySource[k] + ' records</li>').join('') + '</ul>'\n  + '<p>' + withAbs.length + ' of ' + items.length + ' records include an abstract long enough to extract statements from.</p>'\n  + '<h2>4. Key Findings</h2>' + li(keyFindings)\n  + '<h2>5. Important Facts and Statistics</h2>' + li(facts)\n  + '<h2>6. Current Trends</h2>' + (recent.length ? '<ul>' + recent.map((p) => '<li>' + p.year + ' - ' + esc(p.title) + ' <span class=\"src\">[' + esc(p.source) + ']</span></li>').join('') + '</ul>' : '<p><i>No dated sources were found.</i></p>')\n  + '<h2>7. Benefits and Opportunities</h2>' + li(benefits)\n  + '<h2>8. Challenges and Limitations</h2>' + li(challenges)\n  + '<h2>9. Future Scope</h2>' + li(future)\n  + '<h2>10. Conclusion</h2><p>' + items.length + ' sources were collected on \"' + esc(topic) + '\". Review the key findings, facts and references above for details. Sections show only what the sources state; empty sections mean the abstracts did not contain matching statements.</p>'\n  + '<h2>11. Methodology Note</h2><p>Sections 4-9 are built by keyword matching on abstract sentences. They are extracts, not a written analysis.</p>'\n  + '<h2>12. References</h2><ol>' + refs + '</ol>'\n  + '</body></html>';\n\nreturn [{ json: { research_topic: topic, html } }];\n"
+      },
+      "id": "8eb94fba-9e5d-41dc-8e38-7fe956a6f841",
+      "name": "Build Research Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1584,
+        -480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pdfshift.io/v3/convert/pdf",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"source\": $json.html, \"format\": \"A4\" } }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "4ac43eed-a2cb-4659-aa50-64d0f01196ae",
+      "name": "Convert HTML to PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -1360,
+        -480
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "ISxZFC2CdsmWSOCs",
+          "name": "PDFShift API Key (yamini)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "yamini.240365@aids.ritchennai.edu.in",
+        "subject": "=Research Report: {{ $('Code in JavaScript').first().json.research_topic }}",
+        "message": "=<p>Hello,</p><p>Your research report on <b>{{ $('Code in JavaScript').first().json.research_topic }}</b> is attached as a PDF.</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "id": "d55db16b-7e51-4d51-8fee-bb9d88d6a2a7",
+      "name": "Send PDF by Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        -1184,
+        -480
+      ],
+      "webhookId": "9a34080e-f5da-428f-b032-37bf365e1c1a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "co7q8cTL0qq8vUlf",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Search Academic Papers - Crossref",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Web Articles - Tavily.",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Scientific Papers - arXiv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Academic Papers - Crossref": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Web Articles - Tavily.": {
+      "main": [
+        [
+          {
+            "node": "Split Tavily Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Tavily Results": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Search Scientific Papers - arXiv": {
+      "main": [
+        [
+          {
+            "node": "Convert arXiv XML to JSON.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert arXiv XML to JSON.": {
+      "main": [
+        [
+          {
+            "node": "Split arXiv Papers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split arXiv Papers": {
+      "main": [
+        [
+          {
+            "node": "Format arXiv Research Paper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format arXiv Research Paper": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Build Research Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Research Report": {
+      "main": [
+        [
+          {
+            "node": "Convert HTML to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert HTML to PDF": {
+      "main": [
+        [
+          {
+            "node": "Send PDF by Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "6dfeb756-c3cd-4eb3-896e-febd96eaecdf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8a714dcbae4f98022d220a83dbb818d675deec0418d916f1a475f3adf16b68a8"
+  },
+  "nodeGroups": [],
+  "id": "0EDWcxHJGKeQwoya",
+  "tags": []
+}
